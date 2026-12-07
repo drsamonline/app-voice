@@ -5,6 +5,37 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dates: dd/mm/y
 
 ## [Unreleased]
 
+### Fixed
+- The offline shell named another app: the worker's header and its offline page told the reader to
+  "Reopen Doc Diff from its home page". Both say Voice now, and the cache is bumped to `voice-v2`
+  so the corrected shell replaces the old one.
+- The shell was cached with `addAll()`, which is all-or-nothing: one missing file and the worker
+  never installed, leaving the app with no offline shell and nothing saying why. Each file is
+  cached on its own now, so the rest of the shell survives one 404.
+- A second click on Record opened a second microphone stream and orphaned the first: the mic stayed
+  live with nothing left able to stop it. Filing, skipping or beginning a new interview while the
+  recorder ran left it running too, and the clip that arrived when it finally stopped was filed
+  against whichever question was open by then. All four paths are now refused with the reason
+  stated, and the recorder can only be running once.
+- The engine split sentences with a lookbehind assertion, which is a SyntaxError on Safari before
+  16.4 — and a syntax error in that file takes the whole engine with it: the page loaded and
+  nothing worked. Rewritten without a lookbehind, same output.
+- The voice card was not saved with the samples that measured it, so a reload restored the samples
+  and then refused to draft ("Derive the voice card first"). The card is saved and restored with
+  them; an older saved file without a card still loads.
+
+### Added
+- Export memoir + recordings (.zip): the memoir markdown and every clip still in memory in one
+  file, with a manifest that names how many recordings were made in an earlier session and are no
+  longer in memory, rather than pretending the zip is complete. Written with the vendored
+  export-kit; no new dependency.
+
+### Tests
+- 92 engine assertions (was 85) and 65 in jsdom (was 43): the card survives a save, an old file
+  without one still loads, no lookbehind in the engine or the page, the worker names no other app
+  and caches per file, one click opens one microphone, filing and skipping while recording are
+  refused, stopping stops the track, and the zip holds the manifest, the memoir and the clip.
+
 ## [1.0.0] — 25/11/2026
 
 ### Added

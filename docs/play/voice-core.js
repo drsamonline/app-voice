@@ -247,8 +247,23 @@
     return String(s || "").toLowerCase().replace(/[^\p{L}\p{N}']+/gu, " ").split(" ").filter(Boolean);
   }
 
+  /* Split on the space after a sentence end, without a lookbehind assertion: a lookbehind in
+   * the split pattern is a SyntaxError on Safari before 16.4, and a syntax error in this file
+   * takes the whole engine with it — the page loads and nothing works. Same output, no lookbehind. */
   function sentences(s) {
-    return String(s || "").replace(/\s+/g, " ").split(/(?<=[.!?])\s+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    var text = String(s || "").replace(/\s+/g, " ");
+    var out = [], start = 0, i, ch, piece;
+    for (i = 0; i < text.length; i++) {
+      ch = text.charAt(i);
+      if ((ch === "." || ch === "!" || ch === "?") && (i + 1 === text.length || text.charAt(i + 1) === " ")) {
+        piece = text.slice(start, i + 1).trim();
+        if (piece) out.push(piece);
+        start = i + 1;
+      }
+    }
+    piece = text.slice(start).trim();
+    if (piece) out.push(piece);
+    return out;
   }
 
   var CONTRACTIONS = ["i'm", "don't", "can't", "won't", "it's", "that's", "we'll", "you're", "isn't", "doesn't", "i've", "let's"];
@@ -396,7 +411,11 @@
         clips: state.session.clips || []
       } : null,
       samples: ((state && state.samples) || []).slice(),
-      drafts: ((state && state.drafts) || []).slice()
+      drafts: ((state && state.drafts) || []).slice(),
+      /* The card is saved with the samples that produced it. Restoring the samples and then
+       * refusing to draft ("derive the voice card first") throws away a measurement the
+       * person already made. */
+      card: state && state.card ? Object.assign({}, state.card) : null
     }, null, 2);
   }
 
@@ -420,7 +439,8 @@
         savedOn: Number(data.savedOn) || 0,
         session: data.session || null,
         samples: Array.isArray(data.samples) ? data.samples : [],
-        drafts: Array.isArray(data.drafts) ? data.drafts : []
+        drafts: Array.isArray(data.drafts) ? data.drafts : [],
+        card: data.card && typeof data.card === "object" ? data.card : null
       },
       raw: raw
     };
