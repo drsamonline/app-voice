@@ -133,6 +133,27 @@
 
   /* The scripted bank, in order. No key, no model, no branching: the same questions in
    * the same order, which is what makes "with no API key the interview still runs" true. */
+  /* Skipping moves the bank on without filing anything. It lives here, beside addAnswer, so
+   * the page never reaches into the session to move the cursor itself. */
+  function skipQuestion(session) {
+    if (!session || !Array.isArray(session.answers)) {
+      return { ok: false, reason: "there is no interview open to skip a question in" };
+    }
+    var qs = allQuestions();
+    if (session.cursor >= qs.length) {
+      return { ok: false, done: true, reason: "the bank has asked every question; there is nothing left to skip" };
+    }
+    return {
+      ok: true,
+      session: {
+        speaker: session.speaker, relation: session.relation, startedAt: session.startedAt,
+        cursor: Math.min(session.cursor + 1, qs.length),
+        answers: session.answers, clips: session.clips
+      },
+      says: "Skipped. The bank moves on; nothing was filed for that question."
+    };
+  }
+
   function nextQuestion(session) {
     var qs = allQuestions();
     if (session.cursor >= qs.length) {
@@ -159,7 +180,6 @@
       return { ok: false, field: "text", reason: "there is nothing to file: no words typed and no recording made" };
     }
 
-    var noWords = !text && seconds < MIN_CLIP_SECONDS ? true : (!text && hasAudio);
     var answer = {
       id: "a" + (session.answers.length + 1) + "-" + (opts && opts.now || 0),
       chapter: chapter.id,
@@ -506,6 +526,7 @@
     allQuestions: allQuestions,
     startInterview: startInterview,
     nextQuestion: nextQuestion,
+    skipQuestion: skipQuestion,
     addAnswer: addAnswer,
     memoir: memoir,
     audioCompanion: audioCompanion,

@@ -175,11 +175,13 @@
       setStatus("warn", "Stop the recording first: skipping now would leave the microphone on with nothing filed.");
       return;
     }
-    state.session.cursor = Math.min(state.session.cursor + 1, V.allQuestions().length);
+    var out = V.skipQuestion(state.session);
+    if (!out.ok) { setStatus(out.done ? "ok" : "bad", out.reason); return; }
+    state.session = out.session;
     els.words.value = "";
     renderQuestion();
     var saved = persist();
-    if (saved) setStatus("ok", "Skipped. The bank moves on; nothing was filed for that question.");
+    if (saved) setStatus("ok", out.says);
   }
 
   function renderAnswers() {

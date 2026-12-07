@@ -216,6 +216,17 @@ ok("an old file with no card still loads", (function () {
   return old.ok && old.state.card === null;
 })());
 
+section("skipping moves the bank on without filing anything");
+var started = V.startInterview({ speaker: "Aaji", now: 1 });
+var skipped = V.skipQuestion(started.session);
+ok("a skip advances the cursor by one", skipped.ok && skipped.session.cursor === started.session.cursor + 1);
+ok("a skip files no answer", skipped.ok && skipped.session.answers.length === 0);
+ok("a skip keeps the speaker", skipped.ok && skipped.session.speaker === "Aaji");
+ok("a skip with no interview open is refused", V.skipQuestion(null).ok === false);
+ok("a skip at the end of the bank says there is nothing left", V.skipQuestion({
+  speaker: "x", relation: "", startedAt: 0, cursor: V.allQuestions().length, answers: [], clips: []
+}).done === true);
+
 section("compatibility — nothing here needs a browser from 2023");
 ok("the engine uses no lookbehind assertion (a SyntaxError on Safari before 16.4)",
   !/\(\?<=/.test(read("docs/play/voice-core.js")));

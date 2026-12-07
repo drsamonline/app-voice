@@ -5,6 +5,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dates: dd/mm/y
 
 ## [Unreleased]
 
+### Changed
+- Skipping a question now goes through the engine (`VoiceCore.skipQuestion`) instead of the page
+  reaching into the session to move the cursor. A skip with no interview open is refused, and a
+  skip after the last question says there is nothing left to skip rather than silently doing nothing.
+- The play page carries a build stamp in its footer (07/12/2026), so a stale copy is visible
+  without opening developer tools.
+
+### Removed
+- A dead `noWords` variable in `addAnswer` that was computed and then not used; the answer's own
+  `noWords` field is what the memoir and the page read.
+
+### Tests
+- 97 engine assertions (was 92): a skip advances the cursor, files no answer, keeps the speaker,
+  is refused with no interview open, and reports the end of the bank.
+
 ### Fixed
 - The offline shell named another app: the worker's header and its offline page told the reader to
   "Reopen Doc Diff from its home page". Both say Voice now, and the cache is bumped to `voice-v2`
