@@ -17,6 +17,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dates: dd/mm/y
   `noWords` field is what the memoir and the page read.
 
 ### Tests
+- `tests/sw-tests.js`: the worker is now run for real against a fake Cache API instead of being
+  grepped. Install caches every shell file; with one file missing the install still completes and
+  the rest of the shell is cached; activate deletes the older cache; a cached file is served from
+  the cache; an uncached page gets the offline page, which names Voice and not another app; a POST
+  is left alone. 15 assertions, wired into `npm test` and CI.
 - 97 engine assertions (was 92): a skip advances the cursor, files no answer, keeps the speaker,
   is refused with no interview open, and reports the end of the bank.
 
