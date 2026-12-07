@@ -21,7 +21,7 @@ draft stays inside it.
 
 | | |
 |---|---|
-| **Built** | 24 scripted questions across six chapters, asked in order with no key; answers filed by chapter, words kept verbatim; a clip too short for words kept and marked; memoir that prints verbatim, omits empty chapters and names them; audio companion playing the same answer; voice card measured from your samples; drafts inside the measured bounds beside a neutral draft; recording stops at once if the save fails. |
+| **Built** | 24 scripted questions across six chapters, asked in order with no key; answers filed by chapter, words kept verbatim; a clip too short for words kept and marked; memoir that prints verbatim, omits empty chapters and names them; audio companion playing the same answer; voice card measured from your samples and kept with them across a reload; drafts inside the measured bounds beside a neutral draft; recording stops at once if the save fails; memoir and recordings exported together as one zip. |
 | **Release** | Windows EXE, Android APK and Linux binary, built from this source by `app-builder` in CI. |
 | **Not built** | **Speech-to-text.** The Griot prompt asks for on-device transcription; there is none in this estate, so the recording is kept and played while you type or paste the words. **The LLMs** — the one that would shape follow-ups and write the memoir, and the one that would draft in your voice. The questions are a bank, the memoir is the elder's words, the draft is a rule. |
 | **Untested** | Real microphone recording (jsdom has no `MediaRecorder`; the page's no-recorder path is tested, the recording path is not), playback on a real device, and how the questions land with an actual elder — the bank is plausible, not validated. |

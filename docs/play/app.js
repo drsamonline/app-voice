@@ -22,7 +22,7 @@
   var els = {
     status: $("status"),
     speaker: $("speaker"), relation: $("relation"), start: $("start"), compile: $("compile"),
-    exportMemoir: $("exportMemoir"), intNote: $("intNote"),
+    exportMemoir: $("exportMemoir"), exportZip: $("exportZip"), intNote: $("intNote"),
     qCard: $("qCard"), qProgress: $("qProgress"), qText: $("qText"), words: $("words"),
     record: $("record"), stopRec: $("stopRec"), saveClip: $("saveClip"), recNote: $("recNote"),
     file: $("file"), skip: $("skip"), fileNote: $("fileNote"),
@@ -72,7 +72,7 @@
 
   function persist() {
     try {
-      window.localStorage.setItem(K_STATE, V.serializeState({ savedOn: Date.now(), session: state.session, samples: state.samples, drafts: state.drafts }));
+      window.localStorage.setItem(K_STATE, V.serializeState({ savedOn: Date.now(), session: state.session, samples: state.samples, drafts: state.drafts, card: state.card }));
       return true;
     } catch (e) {
       var why = e && e.name === "QuotaExceededError" ? "storage is full" : "storage is unavailable";
@@ -93,6 +93,10 @@
 
   function begin() {
     clearStatus();
+    if (isRecording()) {
+      setStatus("warn", "Stop the recording first: beginning a new interview would leave the microphone on.");
+      return;
+    }
     var out = V.startInterview({ speaker: els.speaker.value, relation: els.relation.value, now: Date.now() });
     if (!out.ok) {
       setStatus("bad", out.reason);
@@ -128,6 +132,12 @@
 
   function fileAnswer() {
     clearStatus();
+    /* Filing while the recorder runs left the microphone on, and the clip that arrived when
+     * it finally stopped was filed against whichever question was open by then. */
+    if (isRecording()) {
+      setStatus("warn", "Stop the recording first: a clip that is still running cannot be filed, and the microphone would stay on.");
+      return;
+    }
     if (!state.session || !state.question) {
       setStatus("bad", "There is no question open. Begin the interview first.");
       return;
@@ -161,6 +171,10 @@
 
   function skipQuestion() {
     if (!state.session) return;
+    if (isRecording()) {
+      setStatus("warn", "Stop the recording first: skipping now would leave the microphone on with nothing filed.");
+      return;
+    }
     state.session.cursor = Math.min(state.session.cursor + 1, V.allQuestions().length);
     els.words.value = "";
     renderQuestion();
@@ -193,6 +207,7 @@
     state.memoir = out;
     els.memoirCard.hidden = false;
     els.exportMemoir.hidden = false;
+    els.exportZip.hidden = false;
     els.memoirSays.textContent = out.says;
     els.memoirOut.textContent = V.memoirMarkdown(out, { when: today() });
 
@@ -230,8 +245,18 @@
     return typeof window.MediaRecorder === "function" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
   }
 
+  function isRecording() {
+    return !!(audio.recorder && audio.recorder.state === "recording");
+  }
+
   function startRecording() {
     clearStatus();
+    /* A second click while a recording runs used to open a second microphone stream and
+     * orphan the first: the mic stayed live with nothing left able to stop it. */
+    if (isRecording()) {
+      setStatus("warn", "A recording is already running. Stop it before starting another.");
+      return;
+    }
     if (!canRecord()) {
       setStatus("warn", "This browser has no recorder. The interview still runs: type or paste the words, and the memoir will print them.");
       return;
@@ -273,6 +298,17 @@
 
   /* ------------------------------------------------------------ voice card */
 
+  function renderCard() {
+    var c = state.card;
+    if (!c) return;
+    els.cardCard.hidden = false;
+    els.draftCard.hidden = false;
+    els.cardSays.textContent = c.says || "";
+    els.mSentence.textContent = c.avgSentence;
+    els.mFormality.textContent = c.formality + "/100";
+    els.mSize.textContent = c.samples + " / " + c.sampleWords;
+  }
+
   function deriveCard() {
     clearStatus();
     var raw = els.samples.value.split(/\n\s*\n/).map(function (s) { return s.trim(); }).filter(Boolean);
@@ -284,12 +320,7 @@
     }
     state.samples = raw;
     state.card = out.card;
-    els.cardCard.hidden = false;
-    els.draftCard.hidden = false;
-    els.cardSays.textContent = out.card.says;
-    els.mSentence.textContent = out.card.avgSentence;
-    els.mFormality.textContent = out.card.formality + "/100";
-    els.mSize.textContent = out.card.samples + " / " + out.card.sampleWords;
+    renderCard();
     var saved = persist();
     if (saved) setStatus("ok", "Card derived. " + out.card.says);
   }
@@ -359,6 +390,69 @@
     }
   }
 
+  function clipExt(blob) {
+    var t = (blob && blob.type) || "";
+    if (t.indexOf("webm") >= 0) return "webm";
+    if (t.indexOf("ogg") >= 0) return "ogg";
+    if (t.indexOf("mp4") >= 0 || t.indexOf("aac") >= 0) return "m4a";
+    if (t.indexOf("wav") >= 0) return "wav";
+    return "bin";
+  }
+
+  /* Blob -> bytes, with the FileReader path for browsers whose Blob has no arrayBuffer(). */
+  function readBlob(blob) {
+    if (blob && typeof blob.arrayBuffer === "function") {
+      return blob.arrayBuffer().then(function (buf) { return new Uint8Array(buf); });
+    }
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(new Uint8Array(fr.result)); };
+      fr.onerror = function () { reject(fr.error || new Error("the clip could not be read")); };
+      fr.readAsArrayBuffer(blob);
+    });
+  }
+
+  /* One file to keep: the memoir and every recording still in memory. A clip that was made in
+   * an earlier session is gone from memory, and the manifest says how many, rather than
+   * pretending the zip is complete. */
+  function doExportZip() {
+    if (!state.memoir) { setStatus("bad", "Compile the memoir first."); return; }
+    if (!window.Export || typeof window.Export.saveZip !== "function" || typeof window.Export.zip !== "function") {
+      setStatus("bad", "The export kit cannot write a zip here, so nothing was written.");
+      return;
+    }
+    var when = today();
+    var d = when.replace(/\//g, "-");
+    var answers = (state.session && state.session.answers) || [];
+    var reads = answers.map(function (a, i) {
+      var blob = audio.blobs[a.id];
+      if (!blob) return Promise.resolve(null);
+      return readBlob(blob).then(function (bytes) {
+        return { name: "clips/" + (i + 1) + "-" + String(a.chapter || "answer") + "." + clipExt(blob), data: bytes };
+      });
+    });
+    Promise.all(reads).then(function (clips) {
+      var kept = clips.filter(Boolean);
+      var missing = answers.filter(function (a, i) { return a.hasAudio && !clips[i]; }).length;
+      var lines = [
+        "Voice — memoir and recordings, exported " + when + ".",
+        "",
+        "memoir-" + d + ".md — every line the speaker's own words, as given.",
+        "Recordings in this zip: " + kept.length + "."
+      ];
+      if (missing) lines.push("Recordings made in an earlier session and no longer in memory: " + missing + ". The words they carried are still in the memoir.");
+      try {
+        window.Export.saveZip("voice-" + d + ".zip", [{ name: "manifest.txt", data: lines.join("\n") }, { name: "memoir-" + d + ".md", data: V.memoirMarkdown(state.memoir, { when: when }) }].concat(kept));
+        els.intNote.textContent = "Wrote voice-" + d + ".zip — the memoir and " + kept.length + " recording(s).";
+        setStatus("ok", "Wrote the memoir and " + kept.length + " recording(s) to one zip.");
+      } catch (e) {
+        setStatus("bad", "The zip was not written: " + (e && e.message ? e.message : "storage is unavailable") + ".");
+      }
+    }, function () {
+      setStatus("bad", "The recordings could not be read, so nothing was written.");
+    });
+  }
+
   /* ---------------------------------------------------------------- tabs */
 
   ["interview", "card"].forEach(function (name) {
@@ -387,6 +481,7 @@
   els.saveClip.addEventListener("click", saveClip);
   els.compile.addEventListener("click", compileMemoir);
   els.exportMemoir.addEventListener("click", doExportMemoir);
+  els.exportZip.addEventListener("click", doExportZip);
   els.derive.addEventListener("click", deriveCard);
   els.draftBtn.addEventListener("click", makeDraft);
   els.keepDraft.addEventListener("click", keepDraft);
@@ -417,6 +512,8 @@
       state.session = parsed.state.session;
       state.samples = parsed.state.samples;
       state.drafts = parsed.state.drafts;
+      state.card = parsed.state.card || null;
+      if (state.card) renderCard();
       if (state.session) {
         els.speaker.value = state.session.speaker || "";
         els.relation.value = state.session.relation || "";

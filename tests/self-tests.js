@@ -204,6 +204,28 @@ ok("the page says there is no speech-to-text", /There is no speech-to-text here/
 ok("the page says a browser without a recorder still runs the interview",
   /The interview still runs/.test(appSrc));
 
+section("storage — the card is kept with the samples that measured it");
+var roundTrip = V.parseState(V.serializeState({
+  session: null, samples: ["one two three"], drafts: [],
+  card: { samples: 2, sampleWords: 40, avgSentence: 4.5, formality: 50, phrases: ["a b c"], says: "measured" }
+}));
+ok("a saved card is readable again", roundTrip.ok && !!roundTrip.state.card);
+ok("the card keeps its measurement", roundTrip.state.card && roundTrip.state.card.avgSentence === 4.5);
+ok("an old file with no card still loads", (function () {
+  var old = V.parseState(JSON.stringify({ version: "1.0.0", session: null, samples: ["x y"], drafts: [] }));
+  return old.ok && old.state.card === null;
+})());
+
+section("compatibility — nothing here needs a browser from 2023");
+ok("the engine uses no lookbehind assertion (a SyntaxError on Safari before 16.4)",
+  !/\(\?<=/.test(read("docs/play/voice-core.js")));
+ok("the page wiring uses no lookbehind assertion", !/\(\?<=/.test(appSrc));
+
+section("the offline shell belongs to this app");
+var swSrc = read("docs/play/sw.js");
+ok("the worker does not name another app", !/Doc Diff/.test(swSrc));
+ok("the shell is cached item by item, so one missing file cannot kill the whole cache", !/\.addAll\(/.test(swSrc));
+
 section("shape — every script the page loads exists beside it");
 var page = read("docs/play/index.html");
 var srcs = (page.match(/<script[^>]+src="([^"]+)"/g) || []).map(function (t) { return t.replace(/.*src="([^"]+)"/, "$1"); });
