@@ -2,7 +2,7 @@
 
 <!-- visual:start -->
 <p align="center">
-  <img src="assets/readme/card.svg" alt="app-voice — An elder's own words, kept and printed as they were given — and your written voice, measured so a draft stays inside it." width="100%">
+  <img src="assets/readme/card.svg" alt="app-voice: An elder's own words, kept and printed as they were given - and your written voice, measured so a draft stays inside it." width="100%">
 </p>
 <!-- visual:end -->
 
