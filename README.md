@@ -87,6 +87,12 @@ node tests/ui-tests.js        # the page in jsdom — 43 assertions (needs the d
 node tests/page-smoke.js      # every local src/href resolves, nothing off-origin
 ```
 
+`node test-node.js` runs all 6 suites in one go and prints the total, which is the number this section states:
+
+```
+184 passed, 0 failed
+```
+
 **Mutation testing, honestly:** four mutations produced clean red suites — a memoir that summarises
 instead of quoting (2 failures), a blank speaker accepted (3), a too-short sample accepted (2), and a
 corrupt file becoming a fresh session (3). Two further mutations (printing empty chapters; dropping a
